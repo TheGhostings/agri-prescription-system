@@ -8,6 +8,7 @@ target/
 dist/
 web/dist/
 server/target/
+*.tsbuildinfo
 
 # local env and secrets
 .env
