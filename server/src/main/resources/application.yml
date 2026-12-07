@@ -1,0 +1,100 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: agri-prescription
+  profiles:
+    active: ${APP_PROFILE:local}
+  jackson:
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 43200
+  active-timeout: -1
+  is-concurrent: true
+  is-share: false
+  token-style: uuid
+
+app:
+  ai:
+    # 通用兜底：某一类模型没有单独配置时，使用这里的地址与 Key
+    base-url: ${AI_BASE_URL:${QWEN_BASE_URL:${DEEPSEEK_BASE_URL:}}}
+    api-key: ${AI_API_KEY:${QWEN_API_KEY:${DASHSCOPE_API_KEY:${DEEPSEEK_API_KEY:}}}}
+    chat:
+      base-url: ${AI_CHAT_BASE_URL:${AI_BASE_URL:${QWEN_BASE_URL:${DEEPSEEK_BASE_URL:https://api.deepseek.com}}}}
+      api-key: ${AI_CHAT_API_KEY:${DEEPSEEK_API_KEY:${AI_API_KEY:${QWEN_API_KEY:${DASHSCOPE_API_KEY:}}}}}
+      model: ${AI_CHAT_MODEL:${DEEPSEEK_MODEL:}}
+    vision:
+      base-url: ${AI_VISION_BASE_URL:${AI_BASE_URL:${QWEN_BASE_URL:${DEEPSEEK_BASE_URL:https://api.deepseek.com}}}}
+      api-key: ${AI_VISION_API_KEY:${AI_API_KEY:${DASHSCOPE_API_KEY:${QWEN_API_KEY:${DEEPSEEK_API_KEY:}}}}}
+      model: ${AI_VISION_MODEL:${DEEPSEEK_VISION_MODEL:${DEEPSEEK_MODEL:}}}
+    embedding:
+      base-url: ${AI_EMBEDDING_BASE_URL:${AI_BASE_URL:${QWEN_BASE_URL:${DEEPSEEK_BASE_URL:}}}}
+      api-key: ${AI_EMBEDDING_API_KEY:${AI_API_KEY:${DASHSCOPE_API_KEY:${QWEN_API_KEY:}}}}
+      model: ${AI_EMBEDDING_MODEL:}
+    timeout-ms: ${AI_TIMEOUT_MS:15000}
+  storage:
+    mode: ${STORAGE_MODE:local}
+  vector:
+    # 默认使用 Milvus；如需临时切回本地向量库，设置环境变量 VECTOR_BACKEND=local
+    backend: ${VECTOR_BACKEND:milvus}
+    top-k: ${VECTOR_TOP_K:5}
+  milvus:
+    host: ${MILVUS_HOST:127.0.0.1}
+    port: ${MILVUS_PORT:19530}
+    database-name: ${MILVUS_DATABASE:default}
+    collection-name: ${MILVUS_COLLECTION:agri_prescription_kb_official_20261207}
+    token: ${MILVUS_TOKEN:}
+    embedding-dimension: ${MILVUS_DIMENSION:1024}
+    metric-type: ${MILVUS_METRIC:COSINE}
+    index-type: ${MILVUS_INDEX:IVF_FLAT}
+    initialize-schema: ${MILVUS_INIT_SCHEMA:true}
+  upload-dir: ${UPLOAD_DIR:data/uploads}
+  cors-allowed-origins: ${CORS_ORIGINS:*}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  autoconfigure:
+    exclude:
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+
+app:
+  storage:
+    mode: local
+  vector:
+    backend: ${VECTOR_BACKEND:milvus}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/agri_prescription?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+app:
+  storage:
+    mode: jdbc
+  vector:
+    backend: ${VECTOR_BACKEND:milvus}

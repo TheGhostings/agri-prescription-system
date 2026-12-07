@@ -1,0 +1,7 @@
+{
+  "generatedAt": "2026-12-07T10:15:56",
+  "success": 12,
+  "failed": [],
+  "jsonPath": "F:\\wordCount\\graduation-project\\server\\src\\main\\resources\\kb\\official-kb.json",
+  "sqlPath": "F:\\wordCount\\graduation-project\\deploy\\kb-official.sql"
+}

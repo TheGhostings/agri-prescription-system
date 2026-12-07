@@ -1,0 +1,37 @@
+# dependencies
+node_modules/
+web/node_modules/
+server/node_modules/
+
+# build output
+target/
+dist/
+web/dist/
+server/target/
+
+# local env and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# runtime data
+data/uploads/
+server/data/uploads/
+**/data/uploads/
+logs/
+*.log
+run.log
+run.err
+.tmp*/
+.tmp-*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# personal resume files
+docs/李双江*.pdf
