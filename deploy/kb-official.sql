@@ -1,5 +1,6 @@
 -- 官方权威知识资料入库脚本（由 tools/build_official_kb.py 生成）
 USE agri_prescription;
+SET NAMES utf8mb4;
 SET @col = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='agri_prescription' AND TABLE_NAME='kb_document' AND COLUMN_NAME='source_level');
 SET @sql = IF(@col = 0, 'ALTER TABLE kb_document ADD COLUMN source_level VARCHAR(16)', 'SELECT 1');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

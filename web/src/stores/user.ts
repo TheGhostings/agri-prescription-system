@@ -15,6 +15,15 @@ export const useUserStore = defineStore('user', () => {
     return result
   }
 
+  async function register(username: string, password: string, realName: string) {
+    const result = await authApi.register(username, password, realName)
+    token.value = result.token
+    profile.value = result
+    localStorage.setItem('agri_token', result.token)
+    localStorage.setItem('agri_profile', JSON.stringify(result))
+    return result
+  }
+
   function restore() {
     const raw = localStorage.getItem('agri_profile')
     if (token.value && raw) {
@@ -38,5 +47,5 @@ export const useUserStore = defineStore('user', () => {
   }
 
   restore()
-  return { token, profile, login, logout, hasPermission }
+  return { token, profile, login, register, logout, hasPermission }
 })

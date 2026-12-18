@@ -13,6 +13,7 @@ public class ConsultationTrace {
     private String requestPayload;
     private String responsePayload;
     private String ruleHit;
+    private String resultStatus;
     private Integer degraded;
     private String degradeReason;
     private String createTime;

@@ -17,6 +17,12 @@
 - **留痕与复核**：保存咨询会话、请求响应、规则命中结果，支持农技员人工复核。
 - **辅助工具**：天气窗口演示、专家预约、日程轨迹。
 - **降级处理**：AI 或向量检索异常时返回明确提示，不中断主流程。
+- **用户注册**：公开注册接口，注册账号默认为农户角色，注册后自动登录。
+- **CSV 导出**：统计页可导出处方 CSV，包含 8 项核心字段与复核信息。
+- **跨进程日历**：专家预约可调用独立日历服务，返回真实日程轨迹并检测时间冲突；未配置时降级为本地轨迹。
+- **自动转人工**：资料未覆盖或规则拦截时自动创建 `ESCALATED` 人工咨询单，前端显示工单号并计入统计。
+- **审计日志**：注册、处方复核、自动转人工、管理员改用户均写入 `audit_log`。
+- **系统管理**：管理员可查看用户列表、修改角色与状态、查看权限矩阵和审计日志。
 
 ---
 
@@ -125,6 +131,8 @@ http://localhost:5173
 
 前端已配置 `/api` 代理，会自动转发到后端 `8080`。
 
+本地模式未配置 `CALENDAR_SERVICE_URL` 时，专家预约会降级为本地轨迹并给出提示；如需真实跨进程日历，请按第 7 节启动日历服务。
+
 ---
 
 ## 5. 演示账号
@@ -157,6 +165,7 @@ DEEPSEEK_MODEL=
 AI_VISION_BASE_URL=
 AI_VISION_API_KEY=
 AI_VISION_MODEL=
+CALENDAR_SERVICE_URL=
 ```
 
 说明：
@@ -170,7 +179,7 @@ AI_VISION_MODEL=
 
 ## 7. Docker Compose
 
-`deploy/docker-compose.yml` 包含 MySQL、etcd、MinIO、Milvus、后端和前端服务。
+`deploy/docker-compose.yml` 包含 MySQL、etcd、MinIO、日历服务、Milvus、后端和前端服务。
 
 ```powershell
 cd deploy
@@ -185,6 +194,7 @@ docker compose up -d --build
 | 后端 | 8080 |
 | MySQL | 3306 |
 | Milvus | 19530 |
+| 日历服务 | 8091 |
 
 访问：
 
@@ -195,8 +205,11 @@ http://localhost:5173
 说明：
 
 - 后端容器中 `APP_PROFILE=prod`、`STORAGE_MODE=jdbc`。
-- 当前 Compose 中后端默认 `VECTOR_BACKEND=local`，Milvus 服务已编排但未启用。
-- 如需切换到 Milvus，应将后端环境变量改为 `VECTOR_BACKEND=milvus` 并设置 `MILVUS_HOST=milvus-standalone`。
+- 后端已切换为 `VECTOR_BACKEND=milvus`，并设置 `MILVUS_HOST=milvus-standalone`。
+- MySQL 初始化会按顺序导入 `init.sql` 和 `kb-official.sql`，生产模式下也有 12 篇知识资料。
+- 上传目录通过 `upload-data` 卷持久化到 `/app/data/uploads`。
+- 日历服务已通过 `CALENDAR_SERVICE_URL=http://calendar:8091/api/calendar/events` 启用，支持真实写入与冲突提示。
+- 未配置 AI Key 时，Milvus Embedding 自动回退本地哈希向量，系统仍可启动和检索。
 - 真实 AI 能力需要通过环境变量传入 Key，key 不应写进仓库。
 
 ---
@@ -206,6 +219,7 @@ http://localhost:5173
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/v1/auth/login` | 登录 |
+| POST | `/api/v1/auth/register` | 注册农户账号 |
 | GET | `/api/v1/auth/current` | 当前用户 |
 | GET | `/api/v1/health` | 健康检查 |
 | POST | `/api/v1/consult` | 症状咨询 |
@@ -217,6 +231,11 @@ http://localhost:5173
 | POST | `/api/v1/tools/appointments` | 创建专家预约 |
 | GET | `/api/v1/tools/appointments` | 我的预约 |
 | GET | `/api/v1/stats/overview` | 统计概览 |
+| GET | `/api/v1/stats/export` | 导出处方 CSV |
+| GET | `/api/v1/admin/users` | 用户列表 |
+| PUT | `/api/v1/admin/users/{id}` | 修改用户角色与状态 |
+| GET | `/api/v1/admin/permissions` | 权限矩阵 |
+| GET | `/api/v1/admin/audit-logs` | 审计日志 |
 
 ---
 
@@ -247,5 +266,5 @@ http://localhost:5173
 1. 将演示资料替换为权威测报与防治技术文档。
 2. 将演示阈值替换为经核实的防治指标。
 3. 完善 Milvus Docker 模式下的真实 Embedding 验证。
-4. 补充单元测试、接口测试和功能测试报告。
-5. 增加更完整的视觉识别评测与人工复核流程。
+4. 增加更完整的视觉识别评测与人工复核流程。
+5. 扩展管理员用户管理、权限管理与审计日志页面。

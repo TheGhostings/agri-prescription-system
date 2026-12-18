@@ -1,0 +1,125 @@
+services:
+  mysql:
+    image: mysql:8.3
+    container_name: agri-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: agri_prescription
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./kb-official.sql:/docker-entrypoint-initdb.d/02-kb-official.sql:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.16
+    container_name: agri-etcd
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: 1000
+      ETCD_QUOTA_BACKEND_BYTES: 4294967296
+      ETCD_SNAPSHOT_COUNT: 20000
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls=http://0.0.0.0:2379 --data-dir=/etcd
+    volumes:
+      - etcd-data:/etcd
+
+  minio:
+    image: minio/minio:RELEASE.2024-05-28T17-19-04Z
+    container_name: agri-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    command: minio server /minio_data
+    volumes:
+      - minio-data:/minio_data
+
+  calendar:
+    image: python:3.12-alpine
+    container_name: agri-calendar
+    working_dir: /app
+    volumes:
+      - ../tools/calendar_service.py:/app/calendar_service.py:ro
+    command: python calendar_service.py
+    ports:
+      - "8091:8091"
+
+  milvus-standalone:
+    image: milvusdb/milvus:v2.5.4
+    container_name: agri-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    ports:
+      - "19531:19530"
+      - "9092:9091"
+    depends_on:
+      - etcd
+      - minio
+    volumes:
+      - milvus-data:/var/lib/milvus
+
+  server:
+    build:
+      context: ../server
+    container_name: agri-server
+    environment:
+      APP_PROFILE: prod
+      STORAGE_MODE: jdbc
+      VECTOR_BACKEND: milvus
+      MILVUS_HOST: milvus-standalone
+      MILVUS_PORT: 19530
+      MILVUS_DATABASE: default
+      MILVUS_COLLECTION: agri_prescription_kb_official_20261207
+      MILVUS_DIMENSION: 1024
+      DB_URL: jdbc:mysql://mysql:3306/agri_prescription?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-root}
+      CALENDAR_SERVICE_URL: http://calendar:8091/api/calendar/events
+      UPLOAD_DIR: /app/data/uploads
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CHAT_BASE_URL: ${AI_CHAT_BASE_URL:-}
+      AI_CHAT_API_KEY: ${AI_CHAT_API_KEY:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-}
+      AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_EMBEDDING_BASE_URL: ${AI_EMBEDDING_BASE_URL:-}
+      AI_EMBEDDING_API_KEY: ${AI_EMBEDDING_API_KEY:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - upload-data:/app/data/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      calendar:
+        condition: service_started
+      milvus-standalone:
+        condition: service_started
+
+  web:
+    build:
+      context: ../web
+    container_name: agri-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+
+volumes:
+  mysql-data:
+  etcd-data:
+  minio-data:
+  milvus-data:
+  upload-data:

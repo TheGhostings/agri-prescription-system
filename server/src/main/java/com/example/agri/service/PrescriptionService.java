@@ -13,6 +13,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,16 +24,19 @@ public class PrescriptionService {
     private final RuleEngineService ruleEngine;
     private final AiClientService aiClient;
     private final IndicatorParser indicatorParser;
+    private final AuditService auditService;
     private final JsonMapper jsonMapper;
 
     public PrescriptionService(DataStore dataStore, KnowledgeService knowledgeService,
                                RuleEngineService ruleEngine, AiClientService aiClient,
-                               IndicatorParser indicatorParser, JsonMapper jsonMapper) {
+                               IndicatorParser indicatorParser, AuditService auditService,
+                               JsonMapper jsonMapper) {
         this.dataStore = dataStore;
         this.knowledgeService = knowledgeService;
         this.ruleEngine = ruleEngine;
         this.aiClient = aiClient;
         this.indicatorParser = indicatorParser;
+        this.auditService = auditService;
         this.jsonMapper = jsonMapper;
     }
 
@@ -80,9 +84,10 @@ public class PrescriptionService {
 
         ConsultResponse response;
         if (search.hits().isEmpty()) {
-            response = blocked(traceId, "资料未覆盖，无法给出可靠防治结论。", search, degradeReason);
+            response = blocked(traceId, "资料未覆盖，无法给出可靠防治结论。", request, disease,
+                    search, degradeReason);
         } else if ("BLOCKED".equals(decision.action())) {
-            response = blocked(traceId, decision.reason(), search, degradeReason);
+            response = blocked(traceId, decision.reason(), request, disease, search, degradeReason);
         } else {
             response = prescribed(traceId, sessionId, search, degradeReason, decision);
         }
@@ -94,16 +99,49 @@ public class PrescriptionService {
         trace.setRequestPayload(json(request));
         trace.setResponsePayload(json(response));
         trace.setRuleHit(json(decision));
+        trace.setResultStatus(response.status());
         trace.setDegraded(response.degraded() ? 1 : 0);
         trace.setDegradeReason(response.degradeReason());
         dataStore.saveTrace(trace);
         return response;
     }
 
-    private ConsultResponse blocked(String traceId, String reason, SearchResponse search,
-                                    String degradeReason) {
+    private ConsultResponse blocked(String traceId, String reason, ConsultRequest request,
+                                    String disease, SearchResponse search, String degradeReason) {
+        HandoffVO handoff = createHandoff(traceId, request, disease, reason);
         return new ConsultResponse(traceId, "BLOCKED", reason, null, search.hits(),
-                search.degraded(), degradeReason, null, hint());
+                search.degraded(), degradeReason, null, hint(), handoff);
+    }
+
+    private HandoffVO createHandoff(String traceId, ConsultRequest request, String disease, String reason) {
+        ExpertAppointment appointment = new ExpertAppointment();
+        appointment.setUserId(UserContext.userId());
+        appointment.setExpertName("农技员");
+        appointment.setAppointmentTime("待协商");
+        String crop = request.cropName() == null ? "" : request.cropName().trim();
+        String symptom = request.symptomText() == null ? "" : request.symptomText().trim();
+        String diseaseText = disease == null || disease.isBlank() ? "未明确" : disease;
+        appointment.setTopic(excerpt("【自动转人工】trace=" + traceId
+                + "；作物=" + crop
+                + "；病害=" + diseaseText
+                + "；症状=" + excerpt(symptom, 80)
+                + "；原因=" + reason, 240));
+        appointment.setCalendarTrace("HANDOFF-" + traceId);
+        appointment.setStatus("ESCALATED");
+        Long id = dataStore.saveAppointment(appointment);
+        auditService.record("HANDOFF_CREATE", java.util.Map.of(
+                "handoffId", id,
+                "traceId", traceId,
+                "reason", reason,
+                "crop", crop,
+                "disease", diseaseText,
+                "symptom", symptom
+        ));
+        return new HandoffVO(id, traceId, "ESCALATED", reason, appointment.getCalendarTrace());
+    }
+
+    private static String excerpt(String text, int max) {
+        return text == null ? "" : (text.length() <= max ? text : text.substring(0, max));
     }
 
     private ConsultResponse prescribed(String traceId, Long sessionId,
@@ -145,7 +183,7 @@ public class PrescriptionService {
             }
         }
         return new ConsultResponse(traceId, "PRESCRIBED", null, vo, search.hits(),
-                degraded, finalDegradeReason, aiExplanation, hint());
+                degraded, finalDegradeReason, aiExplanation, hint(), null);
     }
 
     public List<PrescriptionVO> mine() {
@@ -172,11 +210,37 @@ public class PrescriptionService {
         p.setReviewerId(UserContext.userId());
         p.setReviewerNote(request.reviewerNote());
         dataStore.updatePrescription(p);
+        auditService.record("PRESCRIPTION_REVIEW", java.util.Map.of(
+                "prescriptionId", id,
+                "status", request.status(),
+                "note", request.reviewerNote() == null ? "" : request.reviewerNote()
+        ));
         return toVO(p);
     }
 
     public StatsVO stats() {
         return dataStore.stats();
+    }
+
+    public byte[] exportPrescriptionsCsv() {
+        List<String> lines = new ArrayList<>();
+        lines.add("处方ID,会话ID,用户ID,病害名,启动指标,药剂,剂型,浓度,亩用量,施药窗口,注意事项,状态,复核人,复核意见,创建时间");
+        for (Prescription p : dataStore.allPrescriptions()) {
+            lines.add(String.join(",",
+                    csv(p.getId()), csv(p.getSessionId()), csv(p.getUserId()), csv(p.getDiseaseName()),
+                    csv(p.getStartCondition()), csv(p.getAgentName()), csv(p.getFormulation()),
+                    csv(p.getConcentration()), csv(p.getDosagePerMu()), csv(p.getApplicationWindow()),
+                    csv(p.getPrecautions()), csv(p.getStatus()), csv(p.getReviewerId()),
+                    csv(p.getReviewerNote()), csv(p.getCreateTime())));
+        }
+        return ("\uFEFF" + String.join("\r\n", lines)).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static String csv(Object value) {
+        if (value == null) {
+            return "";
+        }
+        return "\"" + value.toString().replace("\"", "\"\"") + "\"";
     }
 
     private PrescriptionVO toVO(Prescription p) {

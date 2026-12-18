@@ -1,16 +1,23 @@
 package com.example.agri.store;
 
+import com.example.agri.common.BusinessException;
 import com.example.agri.dto.response.StatsVO;
 import com.example.agri.entity.*;
 import com.example.agri.security.PasswordUtil;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Repository;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -23,6 +30,10 @@ import java.util.concurrent.atomic.AtomicLong;
 @Repository
 @Profile("local")
 public class LocalDataStore implements DataStore {
+    private static final Path DEFAULT_STORE_PATH = Paths.get("data", "local-store.json");
+
+    private final ObjectMapper objectMapper;
+    private final Path storePath;
     private final AtomicLong seq = new AtomicLong(1000);
     private final Map<String, SysUser> users = new ConcurrentHashMap<>();
     private final List<KbDocument> documents = new ArrayList<>();
@@ -32,11 +43,20 @@ public class LocalDataStore implements DataStore {
     private final List<Prescription> prescriptions = new ArrayList<>();
     private final List<ConsultationTrace> traces = new ArrayList<>();
     private final List<ExpertAppointment> appointments = new ArrayList<>();
+    private final List<AuditLog> auditLogs = new ArrayList<>();
 
+    @Autowired
     public LocalDataStore(ObjectMapper objectMapper) {
+        this(objectMapper, DEFAULT_STORE_PATH);
+    }
+
+    public LocalDataStore(ObjectMapper objectMapper, Path storePath) {
+        this.objectMapper = objectMapper;
+        this.storePath = storePath;
         seedUsers();
         seedDocuments(objectMapper);
         seedRules();
+        loadSnapshot();
     }
 
     private String now() {
@@ -76,6 +96,99 @@ public class LocalDataStore implements DataStore {
         rules.add(rule(3L, "玉米锈病", 4, 10, "资料3"));
     }
 
+    private void loadSnapshot() {
+        if (!Files.exists(storePath)) {
+            return;
+        }
+        try {
+            LocalSnapshot snapshot = objectMapper.readValue(storePath.toFile(), LocalSnapshot.class);
+            if (snapshot == null) {
+                return;
+            }
+            if (snapshot.users != null && !snapshot.users.isEmpty()) {
+                users.clear();
+                for (SysUser user : snapshot.users) {
+                    if (user != null && user.getUsername() != null && !user.getUsername().isBlank()) {
+                        users.put(user.getUsername(), user);
+                    }
+                }
+            }
+            sessions.clear();
+            sessions.addAll(safeList(snapshot.sessions));
+            prescriptions.clear();
+            prescriptions.addAll(safeList(snapshot.prescriptions));
+            traces.clear();
+            traces.addAll(safeList(snapshot.traces));
+            appointments.clear();
+            appointments.addAll(safeList(snapshot.appointments));
+            auditLogs.clear();
+            auditLogs.addAll(safeList(snapshot.auditLogs));
+            seq.set(Math.max(1000L, Math.max(snapshot.sequence, maxId() + 1)));
+        } catch (Exception e) {
+            throw new IllegalStateException("加载本地演示数据失败：" + storePath, e);
+        }
+    }
+
+    private synchronized void persist() {
+        try {
+            LocalSnapshot snapshot = new LocalSnapshot();
+            snapshot.users = new ArrayList<>(users.values());
+            snapshot.sessions = new ArrayList<>(sessions);
+            snapshot.prescriptions = new ArrayList<>(prescriptions);
+            snapshot.traces = new ArrayList<>(traces);
+            snapshot.appointments = new ArrayList<>(appointments);
+            snapshot.auditLogs = new ArrayList<>(auditLogs);
+            snapshot.sequence = seq.get();
+            Path parent = storePath.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            Path temp = storePath.resolveSibling(storePath.getFileName().toString() + ".tmp");
+            Files.writeString(temp, objectMapper.writeValueAsString(snapshot), StandardCharsets.UTF_8);
+            Files.move(temp, storePath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            throw new IllegalStateException("保存本地演示数据失败：" + storePath, e);
+        }
+    }
+
+    private long maxId() {
+        long max = 1000L;
+        for (SysUser user : users.values()) {
+            max = maxId(user.getId(), max);
+        }
+        for (Prescription prescription : prescriptions) {
+            max = maxId(prescription.getId(), max);
+        }
+        for (ConsultationTrace trace : traces) {
+            max = maxId(trace.getId(), max);
+        }
+        for (ExpertAppointment appointment : appointments) {
+            max = maxId(appointment.getId(), max);
+        }
+        for (AuditLog auditLog : auditLogs) {
+            max = maxId(auditLog.getId(), max);
+        }
+        return max;
+    }
+
+    private long maxId(Long id, long current) {
+        return id == null ? current : Math.max(current, id);
+    }
+
+    private <T> List<T> safeList(List<T> value) {
+        return value == null ? new ArrayList<>() : new ArrayList<>(value);
+    }
+
+    public static class LocalSnapshot {
+        public List<SysUser> users = new ArrayList<>();
+        public List<SymptomSession> sessions = new ArrayList<>();
+        public List<Prescription> prescriptions = new ArrayList<>();
+        public List<ConsultationTrace> traces = new ArrayList<>();
+        public List<ExpertAppointment> appointments = new ArrayList<>();
+        public List<AuditLog> auditLogs = new ArrayList<>();
+        public long sequence = 1000L;
+    }
+
     private PestRule rule(Long id, String disease, int leafRate, int diseaseIndex, String source) {
         PestRule r = new PestRule();
         r.setId(id);
@@ -104,6 +217,29 @@ public class LocalDataStore implements DataStore {
     @Override
     public SysUser findUserById(Long id) {
         return users.values().stream().filter(u -> u.getId().equals(id)).findFirst().orElse(null);
+    }
+
+    @Override
+    public Long saveUser(SysUser user) {
+        if (users.containsKey(user.getUsername())) {
+            throw new BusinessException(409, "用户名已存在");
+        }
+        user.setId(seq.incrementAndGet());
+        user.setStatus(1);
+        users.put(user.getUsername(), user);
+        persist();
+        return user.getId();
+    }
+
+    @Override
+    public List<SysUser> allUsers() {
+        return List.copyOf(users.values());
+    }
+
+    @Override
+    public void updateUser(SysUser user) {
+        users.put(user.getUsername(), user);
+        persist();
     }
 
     @Override
@@ -139,6 +275,7 @@ public class LocalDataStore implements DataStore {
         synchronized (sessions) {
             sessions.add(session);
         }
+        persist();
         return session.getId();
     }
 
@@ -149,6 +286,7 @@ public class LocalDataStore implements DataStore {
         synchronized (prescriptions) {
             prescriptions.add(prescription);
         }
+        persist();
         return prescription.getId();
     }
 
@@ -172,7 +310,7 @@ public class LocalDataStore implements DataStore {
 
     @Override
     public void updatePrescription(Prescription prescription) {
-        // 本地内存对象已是同一引用，无需额外处理
+        persist();
     }
 
     @Override
@@ -182,6 +320,7 @@ public class LocalDataStore implements DataStore {
         synchronized (traces) {
             traces.add(trace);
         }
+        persist();
         return trace.getId();
     }
 
@@ -191,14 +330,24 @@ public class LocalDataStore implements DataStore {
     }
 
     @Override
+    public long countTracesByStatus(String status) {
+        return traces.stream().filter(t -> status.equals(t.getResultStatus())).count();
+    }
+
+    @Override
     public Long saveAppointment(ExpertAppointment appointment) {
         appointment.setId(seq.incrementAndGet());
         appointment.setCreateTime(now());
-        appointment.setStatus("CREATED");
-        appointment.setCalendarTrace("LOCAL-CAL-" + appointment.getId());
+        if (appointment.getStatus() == null || appointment.getStatus().isBlank()) {
+            appointment.setStatus("CREATED");
+        }
+        if (appointment.getCalendarTrace() == null || appointment.getCalendarTrace().isBlank()) {
+            appointment.setCalendarTrace("LOCAL-CAL-" + appointment.getId());
+        }
         synchronized (appointments) {
             appointments.add(appointment);
         }
+        persist();
         return appointment.getId();
     }
 
@@ -208,15 +357,58 @@ public class LocalDataStore implements DataStore {
     }
 
     @Override
+    public List<ExpertAppointment> allAppointments() {
+        return List.copyOf(appointments);
+    }
+
+    @Override
+    public ExpertAppointment getAppointment(Long id) {
+        return appointments.stream().filter(a -> a.getId().equals(id)).findFirst().orElse(null);
+    }
+
+    @Override
+    public void updateAppointment(ExpertAppointment appointment) {
+        persist();
+    }
+
+    @Override
     public long countAppointments() {
         return appointments.size();
     }
 
     @Override
+    public long countAppointmentsByStatus(String status) {
+        return appointments.stream().filter(a -> status.equals(a.getStatus())).count();
+    }
+
+    @Override
+    public long countHandoffs() {
+        return appointments.stream()
+                .filter(a -> (a.getCalendarTrace() != null && a.getCalendarTrace().startsWith("HANDOFF-"))
+                        || (a.getTopic() != null && a.getTopic().startsWith("【自动转人工】")))
+                .count();
+    }
+
+    @Override
+    public Long saveAuditLog(AuditLog auditLog) {
+        auditLog.setId(seq.incrementAndGet());
+        synchronized (auditLogs) {
+            auditLogs.add(auditLog);
+        }
+        persist();
+        return auditLog.getId();
+    }
+
+    @Override
+    public List<AuditLog> allAuditLogs() {
+        return List.copyOf(auditLogs);
+    }
+
+    @Override
     public StatsVO stats() {
-        long blocked = prescriptions.stream().filter(p -> "BLOCKED".equals(p.getStatus())).count();
+        long blocked = countTracesByStatus("BLOCKED");
         long pending = prescriptions.stream().filter(p -> "PENDING".equals(p.getStatus())).count();
         return new StatsVO(countTraces(), prescriptions.size(), blocked, pending,
-                countAppointments(), documents.size());
+                countAppointments(), documents.size(), countHandoffs());
     }
 }

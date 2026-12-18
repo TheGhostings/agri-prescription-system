@@ -48,6 +48,9 @@ const http = {
   },
   post<T>(url: string, data?: any, config?: any): Promise<T> {
     return instance.post(url, data, config) as unknown as Promise<T>
+  },
+  put<T>(url: string, data?: any, config?: any): Promise<T> {
+    return instance.put(url, data, config) as unknown as Promise<T>
   }
 }
 

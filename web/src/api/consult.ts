@@ -38,6 +38,14 @@ export interface PrescriptionVO {
   createTime: string
 }
 
+export interface HandoffVO {
+  handoffId: number
+  traceId: string
+  status: string
+  reason: string
+  calendarTrace: string
+}
+
 export interface ConsultResponse {
   traceId: string
   status: string
@@ -48,6 +56,7 @@ export interface ConsultResponse {
   degradeReason?: string
   aiExplanation?: string
   hint: string
+  handoff?: HandoffVO
 }
 
 export const consultApi = {

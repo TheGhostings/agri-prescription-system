@@ -2,6 +2,7 @@ package com.example.agri.controller;
 
 import com.example.agri.common.Result;
 import com.example.agri.dto.request.LoginRequest;
+import com.example.agri.dto.request.RegisterRequest;
 import com.example.agri.dto.response.LoginResponse;
 import com.example.agri.service.AuthService;
 import jakarta.validation.Valid;
@@ -19,6 +20,11 @@ public class AuthController {
     @PostMapping("/login")
     public Result<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return Result.ok(authService.login(request));
+    }
+
+    @PostMapping("/register")
+    public Result<LoginResponse> register(@Valid @RequestBody RegisterRequest request) {
+        return Result.ok(authService.register(request));
     }
 
     @GetMapping("/current")

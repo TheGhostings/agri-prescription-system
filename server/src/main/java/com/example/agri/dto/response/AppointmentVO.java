@@ -6,6 +6,8 @@ public record AppointmentVO(
         String appointmentTime,
         String topic,
         String calendarTrace,
-        String status
+        String status,
+        Boolean degraded,
+        String degradeReason
 ) {
 }

@@ -81,6 +81,15 @@
         </div>
       </template>
       <el-alert v-if="result.reason" :title="result.reason" type="warning" show-icon />
+      <el-alert v-if="result.handoff" type="warning" show-icon :closable="false"
+                :title="`已生成人工咨询单：${result.handoff.handoffId}（${result.handoff.calendarTrace}）`">
+        <template #default>
+          <div>原因：{{ result.handoff.reason }}。可在人工工单中查看农技员回复和处方。</div>
+          <el-button size="small" type="primary" style="margin-top:8px" @click="router.push('/handoffs')">
+            查看人工工单
+          </el-button>
+        </template>
+      </el-alert>
       <el-alert v-if="result.degraded" :title="`已降级：${result.degradeReason || result.hint}`" type="info" show-icon />
 
       <template v-if="result.prescription">
@@ -124,9 +133,12 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { consultApi, type ConsultResponse } from '@/api/consult'
 import { toolApi, type WeatherVO } from '@/api/tools'
+
+const router = useRouter()
 
 const form = reactive<{
   cropName: string

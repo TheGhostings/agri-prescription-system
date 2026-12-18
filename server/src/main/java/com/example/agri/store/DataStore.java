@@ -10,6 +10,12 @@ public interface DataStore {
 
     SysUser findUserById(Long id);
 
+    Long saveUser(SysUser user);
+
+    List<SysUser> allUsers();
+
+    void updateUser(SysUser user);
+
     List<KbDocument> allDocuments();
 
     void saveChunks(List<KbChunk> chunks);
@@ -32,11 +38,27 @@ public interface DataStore {
 
     long countTraces();
 
+    long countTracesByStatus(String status);
+
     Long saveAppointment(ExpertAppointment appointment);
 
     List<ExpertAppointment> listAppointmentsByUser(Long userId);
 
+    List<ExpertAppointment> allAppointments();
+
+    ExpertAppointment getAppointment(Long id);
+
+    void updateAppointment(ExpertAppointment appointment);
+
     long countAppointments();
+
+    long countAppointmentsByStatus(String status);
+
+    long countHandoffs();
+
+    Long saveAuditLog(AuditLog auditLog);
+
+    List<AuditLog> allAuditLogs();
 
     StatsVO stats();
 }

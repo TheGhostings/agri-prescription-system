@@ -19,8 +19,14 @@
         <el-menu-item index="/appointments">
           <el-icon><Calendar /></el-icon><span>专家预约</span>
         </el-menu-item>
+        <el-menu-item v-if="canHandoff" index="/handoffs">
+          <el-icon><ChatDotRound /></el-icon><span>人工工单</span>
+        </el-menu-item>
         <el-menu-item v-if="canStats" index="/stats">
           <el-icon><DataAnalysis /></el-icon><span>后台统计</span>
+        </el-menu-item>
+        <el-menu-item v-if="canManage" index="/admin">
+          <el-icon><Setting /></el-icon><span>系统管理</span>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -49,6 +55,8 @@ const route = useRoute()
 const router = useRouter()
 const user = useUserStore()
 const canStats = computed(() => user.hasPermission('stats:read'))
+const canHandoff = computed(() => user.hasPermission('handoff:read'))
+const canManage = computed(() => user.hasPermission('system:manage'))
 const roleLabel = computed(() => {
   const map: Record<string, string> = { FARMER: '农户', AGRONOMIST: '农技员', ADMIN: '管理员' }
   return map[user.profile?.role || ''] || '未知角色'

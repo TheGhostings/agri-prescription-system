@@ -10,6 +10,13 @@ web/dist/
 server/target/
 *.tsbuildinfo
 
+# docker deployment artifacts
+deploy/agri-offline.tar.gz
+deploy/offline/
+deploy/_vm_*.py
+deploy/vm-deploy.sh
+graduation-project-docker.tar.gz
+
 # local env and secrets
 .env
 .env.*
@@ -21,10 +28,17 @@ server/target/
 data/uploads/
 server/data/uploads/
 **/data/uploads/
+data/local-store.json
+data/local-store.json.tmp
+server/data/local-store.json
+server/data/local-store.json.tmp
+**/data/local-store.json
+**/data/local-store.json.tmp
 logs/
 *.log
 run.log
 run.err
+*.pid
 .tmp*/
 .tmp-*
 

@@ -12,6 +12,9 @@
         </el-form-item>
         <el-button type="primary" class="submit" :loading="loading" @click="submit">登录</el-button>
       </el-form>
+      <div class="back">
+        <el-button link type="primary" @click="router.push('/register')">注册新账号</el-button>
+      </div>
       <div class="quick">
         <el-button size="small" @click="fill('farmer')">农户</el-button>
         <el-button size="small" @click="fill('agronomist')">农技员</el-button>
@@ -58,5 +61,6 @@ async function submit() {
 h1 { font-size: 21px; text-align: center; margin: 0; }
 .sub { text-align: center; color: #6b8172; margin: 10px 0 24px; font-size: 13px; }
 .submit { width: 100%; }
+.back { text-align: center; margin-top: 10px; }
 .quick { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
 </style>

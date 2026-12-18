@@ -14,7 +14,14 @@ public final class PermissionRegistry {
             Map.entry("GET /api/v1/tools/weather", "consult:create"),
             Map.entry("POST /api/v1/tools/appointments", "expert:appointment"),
             Map.entry("GET /api/v1/tools/appointments", "expert:appointment"),
-            Map.entry("GET /api/v1/stats/overview", "stats:read")
+            Map.entry("GET /api/v1/stats/overview", "stats:read"),
+            Map.entry("GET /api/v1/stats/export", "stats:read"),
+            Map.entry("GET /api/v1/handoffs", "handoff:read"),
+            Map.entry("GET /api/v1/handoffs/mine", "handoff:read"),
+            Map.entry("GET /api/v1/handoffs/", "handoff:read"),
+            Map.entry("POST /api/v1/handoffs/", "handoff:reply"),
+            Map.entry("GET /api/v1/admin/", "system:manage"),
+            Map.entry("PUT /api/v1/admin/", "system:manage")
     );
 
     private PermissionRegistry() {

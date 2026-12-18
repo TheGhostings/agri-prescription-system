@@ -22,6 +22,8 @@ export interface AppointmentVO {
   topic: string
   calendarTrace: string
   status: string
+  degraded: boolean
+  degradeReason?: string
 }
 
 export const toolApi = {

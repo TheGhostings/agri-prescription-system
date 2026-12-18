@@ -8,7 +8,8 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./kb-official.sql:/docker-entrypoint-initdb.d/02-kb-official.sql:ro
       - mysql-data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
@@ -38,6 +39,16 @@ services:
     volumes:
       - minio-data:/minio_data
 
+  calendar:
+    image: python:3.12-alpine
+    container_name: agri-calendar
+    working_dir: /app
+    volumes:
+      - ../tools/calendar_service.py:/app/calendar_service.py:ro
+    command: python calendar_service.py
+    ports:
+      - "8091:8091"
+
   milvus-standalone:
     image: milvusdb/milvus:v2.5.4
     container_name: agri-milvus
@@ -61,15 +72,41 @@ services:
     environment:
       APP_PROFILE: prod
       STORAGE_MODE: jdbc
-      VECTOR_BACKEND: local
+      VECTOR_BACKEND: milvus
+      MILVUS_HOST: milvus-standalone
+      MILVUS_PORT: 19530
+      MILVUS_DATABASE: default
+      MILVUS_COLLECTION: agri_prescription_kb_official_20261207
+      MILVUS_DIMENSION: 1024
       DB_URL: jdbc:mysql://mysql:3306/agri_prescription?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
       DB_USER: root
       DB_PASSWORD: ${DB_PASSWORD:-root}
+      CALENDAR_SERVICE_URL: http://calendar:8091/api/calendar/events
+      UPLOAD_DIR: /app/data/uploads
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CHAT_BASE_URL: ${AI_CHAT_BASE_URL:-}
+      AI_CHAT_API_KEY: ${AI_CHAT_API_KEY:-}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-}
+      AI_VISION_BASE_URL: ${AI_VISION_BASE_URL:-}
+      AI_VISION_API_KEY: ${AI_VISION_API_KEY:-}
+      AI_VISION_MODEL: ${AI_VISION_MODEL:-}
+      AI_EMBEDDING_BASE_URL: ${AI_EMBEDDING_BASE_URL:-}
+      AI_EMBEDDING_API_KEY: ${AI_EMBEDDING_API_KEY:-}
+      AI_EMBEDDING_MODEL: ${AI_EMBEDDING_MODEL:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-}
     ports:
       - "8080:8080"
+    volumes:
+      - upload-data:/app/data/uploads
     depends_on:
       mysql:
         condition: service_healthy
+      calendar:
+        condition: service_started
+      milvus-standalone:
+        condition: service_started
 
   web:
     build:
@@ -85,3 +122,4 @@ volumes:
   etcd-data:
   minio-data:
   milvus-data:
+  upload-data:

@@ -1,6 +1,7 @@
 CREATE DATABASE IF NOT EXISTS agri_prescription
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE agri_prescription;
+SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS sys_user (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS consultation_trace (
   request_payload TEXT,
   response_payload TEXT,
   rule_hit TEXT,
+  result_status VARCHAR(16),
   degraded TINYINT NOT NULL DEFAULT 0,
   degrade_reason VARCHAR(255),
   create_time VARCHAR(32)
@@ -111,6 +113,15 @@ CREATE TABLE IF NOT EXISTS expert_appointment (
   status VARCHAR(16) NOT NULL DEFAULT 'CREATED',
   create_time VARCHAR(32)
 ) ENGINE=InnoDB COMMENT='专家预约';
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  trace_id VARCHAR(64),
+  operator_id BIGINT,
+  operation VARCHAR(64),
+  detail TEXT,
+  create_time VARCHAR(32)
+) ENGINE=InnoDB COMMENT='审计日志';
 
 INSERT IGNORE INTO sys_user(id, username, password_hash, real_name, role_code, status) VALUES
 (1,'farmer','ZGVtby1zYWx0LWZhcm1lcjE=:tsIkOYVeOW/HiQ0wLXVyrZfFljG21StRspqwbBTj2Gw=','农户1','FARMER',1),

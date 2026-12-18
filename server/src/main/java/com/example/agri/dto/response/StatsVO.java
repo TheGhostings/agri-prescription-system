@@ -6,6 +6,7 @@ public record StatsVO(
         long blockedCount,
         long pendingCount,
         long appointmentCount,
-        long documentCount
+        long documentCount,
+        long handoffCount
 ) {
 }

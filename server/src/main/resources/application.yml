@@ -58,6 +58,8 @@ app:
     initialize-schema: ${MILVUS_INIT_SCHEMA:true}
   upload-dir: ${UPLOAD_DIR:data/uploads}
   cors-allowed-origins: ${CORS_ORIGINS:*}
+  calendar:
+    url: ${CALENDAR_SERVICE_URL:}
 
 ---
 spring:

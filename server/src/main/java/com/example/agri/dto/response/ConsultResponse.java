@@ -11,6 +11,7 @@ public record ConsultResponse(
         boolean degraded,
         String degradeReason,
         String aiExplanation,
-        String hint
+        String hint,
+        HandoffVO handoff
 ) {
 }

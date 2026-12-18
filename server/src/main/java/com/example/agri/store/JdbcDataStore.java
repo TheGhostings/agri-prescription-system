@@ -22,11 +22,13 @@ public class JdbcDataStore implements DataStore {
     private final PrescriptionMapper prescriptionMapper;
     private final ConsultationTraceMapper traceMapper;
     private final ExpertAppointmentMapper appointmentMapper;
+    private final AuditLogMapper auditLogMapper;
 
     public JdbcDataStore(SysUserMapper userMapper, KbDocumentMapper documentMapper,
                          KbChunkMapper chunkMapper, PestRuleMapper ruleMapper,
                          SymptomSessionMapper sessionMapper, PrescriptionMapper prescriptionMapper,
-                         ConsultationTraceMapper traceMapper, ExpertAppointmentMapper appointmentMapper) {
+                         ConsultationTraceMapper traceMapper, ExpertAppointmentMapper appointmentMapper,
+                         AuditLogMapper auditLogMapper) {
         this.userMapper = userMapper;
         this.documentMapper = documentMapper;
         this.chunkMapper = chunkMapper;
@@ -35,6 +37,7 @@ public class JdbcDataStore implements DataStore {
         this.prescriptionMapper = prescriptionMapper;
         this.traceMapper = traceMapper;
         this.appointmentMapper = appointmentMapper;
+        this.auditLogMapper = auditLogMapper;
     }
 
     private String now() {
@@ -49,6 +52,23 @@ public class JdbcDataStore implements DataStore {
     @Override
     public SysUser findUserById(Long id) {
         return userMapper.selectById(id);
+    }
+
+    @Override
+    public Long saveUser(SysUser user) {
+        user.setStatus(1);
+        userMapper.insert(user);
+        return user.getId();
+    }
+
+    @Override
+    public List<SysUser> allUsers() {
+        return userMapper.selectList(null);
+    }
+
+    @Override
+    public void updateUser(SysUser user) {
+        userMapper.updateById(user);
     }
 
     @Override
@@ -119,10 +139,20 @@ public class JdbcDataStore implements DataStore {
     }
 
     @Override
+    public long countTracesByStatus(String status) {
+        return traceMapper.selectCount(new LambdaQueryWrapper<ConsultationTrace>()
+                .eq(ConsultationTrace::getResultStatus, status));
+    }
+
+    @Override
     public Long saveAppointment(ExpertAppointment appointment) {
         appointment.setCreateTime(now());
-        appointment.setStatus("CREATED");
-        appointment.setCalendarTrace("CAL-" + System.currentTimeMillis());
+        if (appointment.getStatus() == null || appointment.getStatus().isBlank()) {
+            appointment.setStatus("CREATED");
+        }
+        if (appointment.getCalendarTrace() == null || appointment.getCalendarTrace().isBlank()) {
+            appointment.setCalendarTrace("CAL-" + System.currentTimeMillis());
+        }
         appointmentMapper.insert(appointment);
         return appointment.getId();
     }
@@ -134,18 +164,58 @@ public class JdbcDataStore implements DataStore {
     }
 
     @Override
+    public List<ExpertAppointment> allAppointments() {
+        return appointmentMapper.selectList(null);
+    }
+
+    @Override
+    public ExpertAppointment getAppointment(Long id) {
+        return appointmentMapper.selectById(id);
+    }
+
+    @Override
+    public void updateAppointment(ExpertAppointment appointment) {
+        appointmentMapper.updateById(appointment);
+    }
+
+    @Override
     public long countAppointments() {
         return appointmentMapper.selectCount(null);
     }
 
     @Override
+    public long countAppointmentsByStatus(String status) {
+        return appointmentMapper.selectCount(new LambdaQueryWrapper<ExpertAppointment>()
+                .eq(ExpertAppointment::getStatus, status));
+    }
+
+    @Override
+    public long countHandoffs() {
+        return appointmentMapper.selectList(null).stream()
+                .filter(a -> (a.getCalendarTrace() != null && a.getCalendarTrace().startsWith("HANDOFF-"))
+                        || (a.getTopic() != null && a.getTopic().startsWith("【自动转人工】")))
+                .count();
+    }
+
+    @Override
+    public Long saveAuditLog(AuditLog auditLog) {
+        auditLogMapper.insert(auditLog);
+        return auditLog.getId();
+    }
+
+    @Override
+    public List<AuditLog> allAuditLogs() {
+        return auditLogMapper.selectList(new LambdaQueryWrapper<AuditLog>()
+                .orderByDesc(AuditLog::getId));
+    }
+
+    @Override
     public StatsVO stats() {
-        long blocked = prescriptionMapper.selectCount(new LambdaQueryWrapper<Prescription>()
-                .eq(Prescription::getStatus, "BLOCKED"));
+        long blocked = countTracesByStatus("BLOCKED");
         long pending = prescriptionMapper.selectCount(new LambdaQueryWrapper<Prescription>()
                 .eq(Prescription::getStatus, "PENDING"));
         long documents = documentMapper.selectCount(null);
         return new StatsVO(countTraces(), prescriptionMapper.selectCount(null), blocked, pending,
-                countAppointments(), documents);
+                countAppointments(), documents, countHandoffs());
     }
 }
