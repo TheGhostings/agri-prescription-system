@@ -11,7 +11,7 @@
 - **三类角色**：农户、农技员、管理员，基于 Sa-Token 做登录校验与接口权限控制。
 - **多模态症状采集**：支持文字描述、图片上传、病斑程度与病情轻重选择。
 - **农户友好输入**：不要求农户直接填写病叶率、病情指数，可将“病斑多少 / 病情轻重”或自然语言描述换算为规则指标。
-- **知识库 RAG**：内置 12 篇农作物病虫害防治资料，完成文本切分、Embedding、Milvus 存储、Top-K 检索和资料出处回带。
+- **知识库 RAG**：内置 17 篇农作物病虫害防治资料，完成文本切分、Embedding、Milvus 存储、Top-K 检索和资料出处回带。
 - **规则判定**：玉米病害使用数值阈值拦截；其他资料覆盖作物使用资料规则生成演示处方。
 - **结构化处方**：输出病害名、启动条件、药剂、剂型、浓度、亩用量、施药窗口、注意事项 8 项字段。
 - **留痕与复核**：保存咨询会话、请求响应、规则命中结果，支持农技员人工复核。
@@ -206,7 +206,7 @@ http://localhost:5173
 
 - 后端容器中 `APP_PROFILE=prod`、`STORAGE_MODE=jdbc`。
 - 后端已切换为 `VECTOR_BACKEND=milvus`，并设置 `MILVUS_HOST=milvus-standalone`。
-- MySQL 初始化会按顺序导入 `init.sql` 和 `kb-official.sql`，生产模式下也有 12 篇知识资料。
+- MySQL 初始化会按顺序导入 `init.sql` 和 `kb-official.sql`，生产模式下也有 17 篇知识资料。
 - 上传目录通过 `upload-data` 卷持久化到 `/app/data/uploads`。
 - 日历服务已通过 `CALENDAR_SERVICE_URL=http://calendar:8091/api/calendar/events` 启用，支持真实写入与冲突提示。
 - 未配置 AI Key 时，Milvus Embedding 自动回退本地哈希向量，系统仍可启动和检索。

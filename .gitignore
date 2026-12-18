@@ -28,6 +28,8 @@ graduation-project-docker.tar.gz
 data/uploads/
 server/data/uploads/
 **/data/uploads/
+data/kb-official/*.pdf
+data/kb-official/*.html
 data/local-store.json
 data/local-store.json.tmp
 server/data/local-store.json

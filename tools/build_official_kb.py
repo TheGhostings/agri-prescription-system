@@ -1,6 +1,8 @@
 import json
 import re
 import ssl
+import subprocess
+import sys
 import urllib.request
 from pathlib import Path
 from datetime import datetime
@@ -215,6 +217,11 @@ def main():
         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     print("DONE", json.dumps(report, ensure_ascii=False))
+
+    append_script = ROOT / "tools" / "append_official_kb_extra.py"
+    if append_script.exists():
+        print("APPEND_EXTRA", append_script)
+        subprocess.run([sys.executable, str(append_script)], check=True)
 
 
 if __name__ == "__main__":
